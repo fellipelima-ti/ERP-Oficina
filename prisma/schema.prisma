@@ -1,0 +1,303 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  GERENTE
+  ATENDENTE
+  MECANICO
+  FINANCEIRO
+}
+
+enum OsStatus {
+  ABERTA
+  AGUARDANDO_APROVACAO
+  APROVADA
+  EM_EXECUCAO
+  FINALIZADA
+  ENTREGUE
+  CANCELADA
+}
+
+enum ApprovalStatus {
+  PENDENTE
+  APROVADO
+  REJEITADO
+}
+
+enum MovementType {
+  ENTRADA
+  SAIDA
+  AJUSTE
+  RESERVA
+  CANCELAMENTO_RESERVA
+}
+
+enum PaymentMethod {
+  DINHEIRO
+  PIX
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  BOLETO
+  TRANSFERENCIA
+}
+
+enum InvoiceType {
+  NFE
+  NFSE
+  NAO_FISCAL
+}
+
+enum InvoiceStatus {
+  RASCUNHO
+  EMITIDA
+  CANCELADA
+  REJEITADA
+}
+
+enum FiscalEnvironment {
+  HOMOLOGACAO
+  PRODUCAO
+}
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  role         UserRole
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  serviceOrders ServiceOrder[]
+}
+
+model Customer {
+  id         String      @id @default(cuid())
+  name       String
+  document   String?     @unique
+  phone      String?
+  email      String?
+  address    String?
+  notes      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  vehicles   Vehicle[]
+  serviceOrders ServiceOrder[]
+}
+
+model Vehicle {
+  id             String      @id @default(cuid())
+  customerId     String
+  plate          String      @unique
+  brand          String
+  model          String
+  year           Int?
+  color          String?
+  fuelType       String?
+  transmission   String?
+  mileage        Int?
+  chassis        String?     @unique
+  renavam        String?     @unique
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  customer       Customer    @relation(fields: [customerId], references: [id])
+  serviceOrders  ServiceOrder[]
+}
+
+model Supplier {
+  id         String      @id @default(cuid())
+  companyName String
+  document   String?     @unique
+  phone      String?
+  email      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  purchases  Purchase[]
+}
+
+model ServiceCatalog {
+  id            String      @id @default(cuid())
+  name          String
+  description   String?
+  defaultPrice  Decimal?    @db.Decimal(10, 2)
+  active        Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  orderItems    ServiceOrderItem[]
+}
+
+model Part {
+  id              String      @id @default(cuid())
+  sku             String      @unique
+  name            String
+  description     String?
+  unit            String      @default("UN")
+  category        String?
+  costPrice       Decimal     @default(0) @db.Decimal(10, 2)
+  salePrice       Decimal     @default(0) @db.Decimal(10, 2)
+  stockQuantity   Int         @default(0)
+  minimumStock    Int         @default(0)
+  active          Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  stockMovements  StockMovement[]
+  purchaseItems   PurchaseItem[]
+  orderItems      ServiceOrderItem[]
+}
+
+model StockMovement {
+  id             String       @id @default(cuid())
+  partId         String
+  movementType   MovementType
+  quantity       Int
+  unitCost       Decimal?     @db.Decimal(10, 2)
+  note           String?
+  referenceTable String?
+  referenceId    String?
+  createdAt      DateTime     @default(now())
+  part           Part         @relation(fields: [partId], references: [id])
+}
+
+model Purchase {
+  id            String        @id @default(cuid())
+  supplierId    String
+  number        String?
+  issueDate     DateTime
+  status        String        @default("ABERTA")
+  totalValue    Decimal       @default(0) @db.Decimal(10, 2)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  supplier      Supplier      @relation(fields: [supplierId], references: [id])
+  items         PurchaseItem[]
+}
+
+model PurchaseItem {
+  id            String        @id @default(cuid())
+  purchaseId    String
+  partId        String
+  quantity      Int
+  unitPrice     Decimal       @db.Decimal(10, 2)
+  createdAt     DateTime      @default(now())
+  purchase      Purchase      @relation(fields: [purchaseId], references: [id])
+  part          Part          @relation(fields: [partId], references: [id])
+}
+
+model ServiceOrder {
+  id               String             @id @default(cuid())
+  number           Int                @unique @default(autoincrement())
+  customerId       String
+  vehicleId        String
+  assignedUserId   String?
+  status           OsStatus           @default(ABERTA)
+  openedAt         DateTime           @default(now())
+  expectedDate     DateTime?
+  finishedAt       DateTime?
+  mileageIn        Int?
+  mileageOut       Int?
+  complaint        String?
+  diagnosis        String?
+  technicalNotes   String?
+  subtotalServices Decimal            @default(0) @db.Decimal(10, 2)
+  subtotalParts    Decimal            @default(0) @db.Decimal(10, 2)
+  discountValue    Decimal            @default(0) @db.Decimal(10, 2)
+  totalValue       Decimal            @default(0) @db.Decimal(10, 2)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  customer         Customer           @relation(fields: [customerId], references: [id])
+  vehicle          Vehicle            @relation(fields: [vehicleId], references: [id])
+  assignedUser     User?              @relation(fields: [assignedUserId], references: [id])
+  items            ServiceOrderItem[]
+  approvals        ServiceOrderApproval[]
+  payments         Payment[]
+  invoices         FiscalInvoice[]
+}
+
+model ServiceOrderItem {
+  id               String         @id @default(cuid())
+  serviceOrderId   String
+  itemType         String
+  serviceCatalogId String?
+  partId           String?
+  description      String
+  quantity         Decimal        @default(1) @db.Decimal(10, 2)
+  unitPrice        Decimal        @default(0) @db.Decimal(10, 2)
+  totalPrice       Decimal        @default(0) @db.Decimal(10, 2)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  serviceOrder     ServiceOrder   @relation(fields: [serviceOrderId], references: [id])
+  serviceCatalog   ServiceCatalog? @relation(fields: [serviceCatalogId], references: [id])
+  part             Part?          @relation(fields: [partId], references: [id])
+}
+
+model ServiceOrderApproval {
+  id             String         @id @default(cuid())
+  serviceOrderId String
+  status         ApprovalStatus @default(PENDENTE)
+  approvedBy     String?
+  approvedAt     DateTime?
+  rejectionReason String?
+  createdAt      DateTime       @default(now())
+  serviceOrder   ServiceOrder   @relation(fields: [serviceOrderId], references: [id])
+}
+
+model Payment {
+  id             String         @id @default(cuid())
+  serviceOrderId String
+  dueDate        DateTime?
+  paidAt         DateTime?
+  method         PaymentMethod
+  installments   Int            @default(1)
+  amount         Decimal        @db.Decimal(10, 2)
+  note           String?
+  createdAt      DateTime       @default(now())
+  serviceOrder   ServiceOrder   @relation(fields: [serviceOrderId], references: [id])
+}
+
+model FiscalInvoice {
+  id             String        @id @default(cuid())
+  number         Int           @unique @default(autoincrement())
+  serviceOrderId String
+  invoiceType    InvoiceType   @default(NAO_FISCAL)
+  status         InvoiceStatus @default(RASCUNHO)
+  accessKey      String?       @unique
+  xmlUrl         String?
+  pdfUrl         String?
+  protocol       String?
+  issuedAt       DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  serviceOrder   ServiceOrder  @relation(fields: [serviceOrderId], references: [id])
+}
+
+model CompanyProfile {
+  id                 String            @id @default(cuid())
+  legalName          String
+  tradeName          String?
+  cnpj               String            @unique
+  ie                 String?
+  im                 String?
+  phone              String?
+  email              String?
+  addressStreet      String
+  addressNumber      String
+  addressDistrict    String
+  addressCity        String
+  addressState       String
+  addressZipCode     String
+  taxRegime          String            @default("SIMPLES_NACIONAL")
+  fiscalEnvironment  FiscalEnvironment @default(HOMOLOGACAO)
+  nfeSeries          Int               @default(1)
+  nfeLastNumber      Int               @default(0)
+  certificatePath    String?
+  certificatePassword String?
+  providerName       String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+}
