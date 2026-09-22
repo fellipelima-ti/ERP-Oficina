@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { UserRole } from "@prisma/client";
 import { saveFiscalSettings } from "./actions";
 import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function FiscalSettingsPage() {
+  await requireRole([UserRole.ADMIN, UserRole.GERENTE]);
   const company = await prisma.companyProfile.findFirst();
 
   return (

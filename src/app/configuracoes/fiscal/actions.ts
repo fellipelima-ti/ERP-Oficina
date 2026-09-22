@@ -1,8 +1,9 @@
 "use server";
 
-import { FiscalEnvironment } from "@prisma/client";
+import { FiscalEnvironment, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/auth";
 
 function getString(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -15,6 +16,8 @@ function getInt(formData: FormData, key: string, fallback = 0) {
 }
 
 export async function saveFiscalSettings(formData: FormData) {
+  await requireRole([UserRole.ADMIN, UserRole.GERENTE]);
+
   const legalName = getString(formData, "legalName");
   const cnpj = getString(formData, "cnpj");
   const addressStreet = getString(formData, "addressStreet");
