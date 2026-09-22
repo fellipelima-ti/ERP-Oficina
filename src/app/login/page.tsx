@@ -7,6 +7,8 @@ type Props = {
 export default async function LoginPage({ searchParams }: Props) {
   const params = await searchParams;
   const from = params.from && params.from.startsWith("/") ? params.from : "/";
+  const demoEmail = process.env.NEXT_PUBLIC_DEMO_LOGIN_EMAIL;
+  const demoPassword = process.env.NEXT_PUBLIC_DEMO_LOGIN_PASSWORD;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
@@ -15,6 +17,18 @@ export default async function LoginPage({ searchParams }: Props) {
         <p className="mb-6 text-sm text-slate-400">
           Entre com seu usuario para continuar.
         </p>
+
+        {demoEmail && demoPassword && (
+          <div className="mb-4 rounded-lg border border-blue-800 bg-blue-950/40 px-3 py-2 text-sm text-blue-200">
+            <p className="font-medium">Ambiente de demonstracao</p>
+            <p className="mt-1">
+              Email: <span className="font-mono">{demoEmail}</span>
+            </p>
+            <p>
+              Senha: <span className="font-mono">{demoPassword}</span>
+            </p>
+          </div>
+        )}
 
         {params.error && (
           <p className="mb-4 rounded-lg border border-red-800 bg-red-950/50 px-3 py-2 text-sm text-red-300">
